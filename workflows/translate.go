@@ -1,14 +1,10 @@
 package workflows
 
 import (
-	"os"
-	"os/exec"
-	"os/user"
-	"path/filepath"
 	"strings"
 )
 
-func Translate(langPair, text, keyFile, model string) []Item {
+func Translate(langPair, text, model string) []Item {
 	langs := strings.Split(langPair, "-")
 	if len(langs) != 2 {
 		return []Item{{
@@ -45,40 +41,15 @@ Output ONLY the translation. No quotes, no notes, no explanations.
 Text:
 ` + text
 
-	chatgptPath := "chatgpt"
-	if usr, err := user.Current(); err == nil {
-		chatgptPath = filepath.Join(usr.HomeDir, ".dotfiles", "bin", "chatgpt")
-	}
-
-	cmd := exec.Command(chatgptPath, "-q", "--omit-history", "--effort", "low", "--model", model, prompt)
-
-	if keyFile != "" {
-		keyData, err := os.ReadFile(keyFile)
-		if err != nil {
-			return []Item{{
-				Title:    "Cannot read key file",
-				Subtitle: err.Error(),
-				Arg:      "",
-				Icon:     Icon{"default", "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/AlertStopIcon.icns"},
-			}}
-		}
-		cmd.Env = append(os.Environ(), "OPENAI_API_KEY="+strings.TrimSpace(string(keyData)))
-	}
-	output, err := cmd.CombinedOutput()
+	translation, err := AskOpenAI(model, "none", prompt)
 	if err != nil {
-		errMsg := strings.TrimSpace(string(output))
-		if errMsg == "" {
-			errMsg = err.Error()
-		}
 		return []Item{{
 			Title:    "Translation error",
-			Subtitle: errMsg,
+			Subtitle: err.Error(),
 			Arg:      "",
 			Icon:     Icon{"default", "/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/AlertStopIcon.icns"},
 		}}
 	}
-
-	translation := strings.TrimSpace(string(output))
 
 	return []Item{{
 		Title: translation,

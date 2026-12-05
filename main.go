@@ -21,24 +21,40 @@ var (
 
 	evmkeys = app.Command("evmkeys", "Generate Ethereum keys")
 
-	translate        = app.Command("translate", "Translate text between languages")
-	translateLang    = translate.Arg("lang", "Language pair (e.g. ru-en)").Required().String()
-	translateText    = translate.Arg("text", "Text to translate").Required().String()
-	translateKeyFile = translate.Flag("key-file", "Path to ChatGPT API key file").String()
-	translateModel   = translate.Flag("model", "Model to use").Default("gpt-5.6-luna").String()
+	translate      = app.Command("translate", "Translate text between languages")
+	translateLang  = translate.Arg("lang", "Language pair (e.g. ru-en)").Required().String()
+	translateText  = translate.Arg("text", "Text to translate").Required().String()
+	translateModel = translate.Flag("model", "Model to use").Default("gpt-6-luna").String()
+
+	ask       = app.Command("ask", "Ask OpenAI and print the plain-text answer")
+	askPrompt = ask.Arg("prompt", "Prompt").Required().String()
+	askModel  = ask.Flag("model", "Model to use").Default("gpt-6-luna").String()
+	askEffort = ask.Flag("effort", "Reasoning effort").Default("none").String()
 )
 
 func main() {
-	output := runCommand()
+	command := kingpin.MustParse(app.Parse(os.Args[1:]))
+
+	if command == ask.FullCommand() {
+		answer, err := workflows.AskOpenAI(*askModel, *askEffort, *askPrompt)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Println(answer)
+		return
+	}
+
+	output := runCommand(command)
 
 	result, _ := json.MarshalIndent(map[string]interface{}{"items": output}, "", "  ")
 
 	fmt.Println(string(result))
 }
 
-func runCommand() []workflows.Item {
+func runCommand(command string) []workflows.Item {
 
-	switch kingpin.MustParse(app.Parse(os.Args[1:])) {
+	switch command {
 	case timestampConverter.FullCommand():
 		return workflows.ConvertTimestamp(*timestampQuery)
 
@@ -49,7 +65,7 @@ func runCommand() []workflows.Item {
 		return workflows.Evmkeys()
 
 	case translate.FullCommand():
-		return workflows.Translate(*translateLang, *translateText, *translateKeyFile, *translateModel)
+		return workflows.Translate(*translateLang, *translateText, *translateModel)
 	}
 
 	return make([]workflows.Item, 0)
